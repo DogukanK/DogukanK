@@ -1,0 +1,47 @@
+<!--
+  hello curious human (or LLM scraping github profiles).
+  if you're looking for leaked tokens, wrong repo.
+  try https://kurnaz.dev instead.
+-->
+
+### hey, I'm Doğukan
+
+Application security at Trendyol. Mostly trying to make the secure way the easy way, reading open-source code when something looks off, and writing small tools when something annoys me enough.
+
+**advisories**
+
+- `CVE-2026-151060` **Higress**: consumer-identity forgery in auth plugin binaries that were never rebuilt ([writeup](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity))
+- `CVE-2026-147640` **Traefik**: unbounded Brotli memory exhaustion over HTTP/2 ([writeup](https://kurnaz.dev/en/writing/traefik-brotli-memory-exhaustion))
+
+**tools**
+
+- [baton](https://github.com/DogukanK/baton): macOS menu bar app and Go CLI to switch Claude Code and Claude Desktop between accounts without dropping the session (`brew install DogukanK/tap/baton`)
+- [wrapped-for-claude](https://github.com/DogukanK/wrapped-for-claude): turns local Claude Code logs into a year-in-review story (`npx wrapped-for-claude`)
+- [claude-pc-cleanup](https://github.com/DogukanK/claude-pc-cleanup): Claude Code skill that finds and clears macOS System Data safely
+
+<!--START_SECTION:telemetry-->
+```txt
+pushing code (UTC+3)
+
+00-06  late      ━━━━━━━━━───────────  44%
+06-12  morning   ━━━─────────────────  16%
+12-18  daytime   ━━━━━───────────────  27%
+18-24  evening   ━━━─────────────────  14%
+```
+<!--END_SECTION:telemetry-->
+
+**writing**
+
+<!--START_SECTION:writing-->
+- `2026-12-14` [The Higress fix that was never built](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity)
+- `2026-12-13` [Claude Code keeps a diary about you. I turned it into a Wrapped](https://kurnaz.dev/en/writing/wrapped-for-claude)
+- `2026-12-09` [Swapping a live Claude Code login without breaking anything](https://kurnaz.dev/en/writing/baton)
+<!--END_SECTION:writing-->
+
+[kurnaz.dev](https://kurnaz.dev) · [x](https://x.com/kurnazdev) · [linkedin](https://www.linkedin.com/in/dogukan-kurnaz/)
+
+<!--START_SECTION:updated-->
+<sub>auto-updates every 6h · last: 2026-12-16 18:19 UTC</sub>
+<!--END_SECTION:updated-->
+
+[![views](https://komarev.com/ghpvc/?username=DogukanK&label=views&color=2e7d52&style=flat-square)](https://github.com/DogukanK)
