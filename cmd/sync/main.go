@@ -17,7 +17,7 @@ const (
 	rssFeedURL    = "https://kurnaz.dev/feed.xml"
 	advisoriesURL = "https://kurnaz.dev/advisories.json"
 	projectsURL   = "https://kurnaz.dev/projects.json"
-	maxAdvisories = 3
+	maxAdvisories = 5
 	maxTools      = 3
 	readmePath    = "README.md"
 	maxPosts      = 3
