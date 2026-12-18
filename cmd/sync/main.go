@@ -161,7 +161,7 @@ func renderAdvisories(items []advisory, limit int) string {
 	if len(lines) == 0 {
 		return ""
 	}
-	return strings.Join(append(lines, "- [all advisories →](https://kurnaz.dev/en/advisories)"), "\n")
+	return strings.Join(append(lines, "- [all advisories →](https://kurnaz.dev/en/research)"), "\n")
 }
 
 func renderTools(items []tool, limit int) string {
