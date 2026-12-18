@@ -18,7 +18,7 @@ const (
 	advisoriesURL = "https://kurnaz.dev/advisories.json"
 	projectsURL   = "https://kurnaz.dev/projects.json"
 	maxAdvisories = 5
-	maxTools      = 3
+	maxTools      = 5
 	readmePath    = "README.md"
 	maxPosts      = 3
 	minPushes     = 25
