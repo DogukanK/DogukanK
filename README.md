@@ -11,6 +11,7 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 **advisories**
 
 <!--START_SECTION:advisories-->
+- `CVE-2026-151062` **Warpgate**: [Access that outlived its role](https://kurnaz.dev/en/writing/warpgate-tickets-outlive-roles)
 - `CVE-2026-151060` **Higress**: [Posing as another API consumer](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity)
 - `CVE-2026-147640` **Traefik**: [One connection, 3 GiB of memory](https://kurnaz.dev/en/writing/traefik-brotli-memory-exhaustion)
 - [all advisories →](https://kurnaz.dev/en/research)
@@ -39,9 +40,9 @@ pushing code (UTC+3)
 **writing**
 
 <!--START_SECTION:writing-->
+- `2026-12-18` [Revoked, and still in. A Warpgate ticket that outlived its role](https://kurnaz.dev/en/writing/warpgate-tickets-outlive-roles)
 - `2026-12-14` [The Higress fix that was never built](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity)
 - `2026-12-13` [Claude Code keeps a diary about you. I turned it into a Wrapped](https://kurnaz.dev/en/writing/wrapped-for-claude)
-- `2026-12-09` [Swapping a live Claude Code login without breaking anything](https://kurnaz.dev/en/writing/baton)
 <!--END_SECTION:writing-->
 
 [all writing →](https://kurnaz.dev/en/writing)
@@ -49,7 +50,7 @@ pushing code (UTC+3)
 [kurnaz.dev](https://kurnaz.dev) · [x](https://x.com/kurnazdev) · [linkedin](https://www.linkedin.com/in/dogukan-kurnaz/)
 
 <!--START_SECTION:updated-->
-<sub>auto-updates every 6h · last: 2026-12-18 08:23 UTC</sub>
+<sub>auto-updates every 6h · last: 2026-12-18 11:52 UTC</sub>
 <!--END_SECTION:updated-->
 
 [![views](https://komarev.com/ghpvc/?username=DogukanK&label=views&color=2e7d52&style=flat-square)](https://github.com/DogukanK)
