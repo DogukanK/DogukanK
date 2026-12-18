@@ -13,11 +13,15 @@ import (
 )
 
 const (
-	githubLogin = "DogukanK"
-	rssFeedURL  = "https://kurnaz.dev/feed.xml"
-	readmePath  = "README.md"
-	maxPosts    = 3
-	minPushes   = 25
+	githubLogin   = "DogukanK"
+	rssFeedURL    = "https://kurnaz.dev/feed.xml"
+	advisoriesURL = "https://kurnaz.dev/advisories.json"
+	projectsURL   = "https://kurnaz.dev/projects.json"
+	maxAdvisories = 3
+	maxTools      = 3
+	readmePath    = "README.md"
+	maxPosts      = 3
+	minPushes     = 25
 )
 
 var httpClient = &http.Client{Timeout: 15 * time.Second}
@@ -72,20 +76,115 @@ func main() {
 		content = replaceSection(content, "writing", strings.Join(lines, "\n"))
 	}
 
-	// 2. Sync UTC+3 push-hour distribution (preserves existing block if sample is too small)
+	// 2. Sync latest advisories and featured tools from kurnaz.dev
+	var advisories []advisory
+	if err := fetchJSON(advisoriesURL, &advisories); err != nil {
+		fmt.Fprintf(os.Stderr, "warn: advisories fetch failed: %v\n", err)
+	} else if body := renderAdvisories(advisories, maxAdvisories); body != "" {
+		content = replaceSection(content, "advisories", body)
+	}
+	var tools []tool
+	if err := fetchJSON(projectsURL, &tools); err != nil {
+		fmt.Fprintf(os.Stderr, "warn: projects fetch failed: %v\n", err)
+	} else if body := renderTools(tools, maxTools); body != "" {
+		content = replaceSection(content, "tools", body)
+	}
+
+	// 3. Sync UTC+3 push-hour distribution (preserves existing block if sample is too small)
 	if stats, err := fetchPushHours(token, githubLogin, hasProfileToken); err != nil {
 		fmt.Fprintf(os.Stderr, "warn: push hours fetch failed: %v\n", err)
 	} else if stats.Total >= minPushes {
 		content = replaceSection(content, "telemetry", "```txt\n"+renderPushBlock(stats)+"\n```")
 	}
 
-	// 3. Update UTC timestamp
+	// 4. Update UTC timestamp
 	nowStr := time.Now().UTC().Format("2006-01-02 15:04")
 	content = replaceSection(content, "updated", fmt.Sprintf("<sub>auto-updates every 6h · last: %s UTC</sub>", nowStr))
 
 	if err := os.WriteFile(readmePath, []byte(content), 0o644); err != nil {
 		fatalf("write %s: %v", readmePath, err)
 	}
+}
+
+type advisory struct {
+	ID      string  `json:"id"`
+	CVE     *string `json:"cve"`
+	Project string  `json:"project"`
+	Title   string  `json:"title"`
+	URL     string  `json:"url"`
+}
+
+type tool struct {
+	Name    string  `json:"name"`
+	URL     string  `json:"url"`
+	Summary string  `json:"summary"`
+	Install *string `json:"install"`
+}
+
+func fetchJSON(url string, v any) error {
+	resp, err := httpClient.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(v)
+}
+
+// safeLink keeps only https links, so a bad feed entry cannot inject a javascript: URL.
+func safeLink(u string) string {
+	u = strings.TrimSpace(u)
+	if !strings.HasPrefix(u, "https://") || strings.ContainsAny(u, " ()<>") {
+		return ""
+	}
+	return u
+}
+
+func renderAdvisories(items []advisory, limit int) string {
+	var lines []string
+	for _, a := range items {
+		if len(lines) >= limit {
+			break
+		}
+		link := safeLink(a.URL)
+		id := sanitizeMarkdownText(a.ID)
+		if a.CVE != nil && *a.CVE != "" {
+			id = sanitizeMarkdownText(*a.CVE)
+		}
+		if link == "" || id == "" || strings.Contains(id, "`") {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("- `%s` **%s**: [%s](%s)", id, sanitizeMarkdownText(a.Project), sanitizeMarkdownText(a.Title), link))
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(append(lines, "- [all advisories →](https://kurnaz.dev/en/research)"), "\n")
+}
+
+func renderTools(items []tool, limit int) string {
+	var lines []string
+	for _, t := range items {
+		if len(lines) >= limit {
+			break
+		}
+		link := safeLink(t.URL)
+		name := sanitizeMarkdownText(t.Name)
+		if link == "" || name == "" {
+			continue
+		}
+		line := fmt.Sprintf("- [%s](%s): %s", name, link, strings.TrimSuffix(sanitizeMarkdownText(t.Summary), "."))
+		if t.Install != nil && *t.Install != "" && !strings.Contains(*t.Install, "`") {
+			line += fmt.Sprintf(" (`%s`)", strings.TrimSpace(*t.Install))
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(append(lines, "- [all projects →](https://kurnaz.dev/en/projects)"), "\n")
 }
 
 func fetchRSS(url string, limit int) ([]post, error) {

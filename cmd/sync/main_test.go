@@ -45,3 +45,32 @@ func TestReplaceSection(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestRenderAdvisories(t *testing.T) {
+	cve := "CVE-2026-1"
+	items := []advisory{
+		{ID: "GHSA-a", CVE: &cve, Project: "Traefik", Title: "A [bug]", URL: "https://kurnaz.dev/en/writing/a"},
+		{ID: "GHSA-b", Project: "Evil", Title: "x", URL: "javascript:alert(1)"},
+		{ID: "GHSA-c", Project: "Pangolin", Title: "C", URL: "https://kurnaz.dev/en/writing/c"},
+		{ID: "GHSA-d", Project: "Over", Title: "D", URL: "https://kurnaz.dev/en/writing/d"},
+	}
+	got := renderAdvisories(items, 2)
+	want := "- `CVE-2026-1` **Traefik**: [A \\[bug\\]](https://kurnaz.dev/en/writing/a)\n" +
+		"- `GHSA-c` **Pangolin**: [C](https://kurnaz.dev/en/writing/c)\n" +
+		"- [all advisories →](https://kurnaz.dev/en/research)"
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if renderAdvisories(nil, 3) != "" {
+		t.Fatal("empty feed must keep the existing section")
+	}
+}
+
+func TestRenderTools(t *testing.T) {
+	install := "brew install x"
+	got := renderTools([]tool{{Name: "baton", URL: "https://github.com/DogukanK/baton", Summary: "Switches accounts.", Install: &install}}, 3)
+	want := "- [baton](https://github.com/DogukanK/baton): Switches accounts (`brew install x`)\n- [all projects →](https://kurnaz.dev/en/projects)"
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

@@ -10,14 +10,18 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 
 **advisories**
 
+<!--START_SECTION:advisories-->
 - `CVE-2026-151060` **Higress**: consumer-identity forgery in auth plugin binaries that were never rebuilt ([writeup](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity))
 - `CVE-2026-147640` **Traefik**: unbounded Brotli memory exhaustion over HTTP/2 ([writeup](https://kurnaz.dev/en/writing/traefik-brotli-memory-exhaustion))
+<!--END_SECTION:advisories-->
 
 **tools**
 
+<!--START_SECTION:tools-->
 - [baton](https://github.com/DogukanK/baton): macOS menu bar app and Go CLI to switch Claude Code and Claude Desktop between accounts without dropping the session (`brew install DogukanK/tap/baton`)
 - [wrapped-for-claude](https://github.com/DogukanK/wrapped-for-claude): turns local Claude Code logs into a year-in-review story (`npx wrapped-for-claude`)
 - [claude-pc-cleanup](https://github.com/DogukanK/claude-pc-cleanup): Claude Code skill that finds and clears macOS System Data safely
+<!--END_SECTION:tools-->
 
 <!--START_SECTION:telemetry-->
 ```txt
@@ -37,6 +41,8 @@ pushing code (UTC+3)
 - `2026-12-13` [Claude Code keeps a diary about you. I turned it into a Wrapped](https://kurnaz.dev/en/writing/wrapped-for-claude)
 - `2026-12-09` [Swapping a live Claude Code login without breaking anything](https://kurnaz.dev/en/writing/baton)
 <!--END_SECTION:writing-->
+
+[all writing →](https://kurnaz.dev/en/writing)
 
 [kurnaz.dev](https://kurnaz.dev) · [x](https://x.com/kurnazdev) · [linkedin](https://www.linkedin.com/in/dogukan-kurnaz/)
 
