@@ -11,16 +11,18 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 **advisories**
 
 <!--START_SECTION:advisories-->
-- `CVE-2026-151060` **Higress**: consumer-identity forgery in auth plugin binaries that were never rebuilt ([writeup](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity))
-- `CVE-2026-147640` **Traefik**: unbounded Brotli memory exhaustion over HTTP/2 ([writeup](https://kurnaz.dev/en/writing/traefik-brotli-memory-exhaustion))
+- `CVE-2026-151060` **Higress**: [Posing as another API consumer](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity)
+- `CVE-2026-147640` **Traefik**: [One connection, 3 GiB of memory](https://kurnaz.dev/en/writing/traefik-brotli-memory-exhaustion)
+- [all advisories →](https://kurnaz.dev/en/research)
 <!--END_SECTION:advisories-->
 
 **tools**
 
 <!--START_SECTION:tools-->
-- [baton](https://github.com/DogukanK/baton): macOS menu bar app and Go CLI to switch Claude Code and Claude Desktop between accounts without dropping the session (`brew install DogukanK/tap/baton`)
 - [wrapped-for-claude](https://github.com/DogukanK/wrapped-for-claude): turns local Claude Code logs into a year-in-review story (`npx wrapped-for-claude`)
-- [claude-pc-cleanup](https://github.com/DogukanK/claude-pc-cleanup): Claude Code skill that finds and clears macOS System Data safely
+- [baton](https://github.com/DogukanK/baton): macOS menu bar app and Go CLI to switch Claude Code and Claude Desktop between accounts without dropping the session (`brew install DogukanK/tap/baton`)
+- [pc-cleanup](https://github.com/DogukanK/claude-pc-cleanup): Claude Code skill that finds and clears macOS System Data safely
+- [all projects →](https://kurnaz.dev/en/projects)
 <!--END_SECTION:tools-->
 
 <!--START_SECTION:telemetry-->
@@ -47,7 +49,7 @@ pushing code (UTC+3)
 [kurnaz.dev](https://kurnaz.dev) · [x](https://x.com/kurnazdev) · [linkedin](https://www.linkedin.com/in/dogukan-kurnaz/)
 
 <!--START_SECTION:updated-->
-<sub>auto-updates every 6h · last: 2026-12-18 03:37 UTC</sub>
+<sub>auto-updates every 6h · last: 2026-12-18 07:58 UTC</sub>
 <!--END_SECTION:updated-->
 
 [![views](https://komarev.com/ghpvc/?username=DogukanK&label=views&color=2e7d52&style=flat-square)](https://github.com/DogukanK)
