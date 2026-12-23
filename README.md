@@ -12,6 +12,8 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 
 <!--START_SECTION:advisories-->
 - `CVE-2026-151062` **Warpgate**: [Access that outlived its role](https://kurnaz.dev/en/writing/warpgate-tickets-outlive-roles)
+- `CVE-2026-155668` **Pangolin**: [A redirect on someone else's hostname](https://kurnaz.dev/en/writing/pangolin-crossing-organizations)
+- `CVE-2026-152628` **Pangolin**: [The internal API, on the public proxy](https://kurnaz.dev/en/writing/pangolin-crossing-organizations)
 - `CVE-2026-151060` **Higress**: [Posing as another API consumer](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity)
 - `CVE-2026-147640` **Traefik**: [One connection, 3 GiB of memory](https://kurnaz.dev/en/writing/traefik-brotli-memory-exhaustion)
 - [all advisories →](https://kurnaz.dev/en/research)
@@ -32,18 +34,18 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 pushing code (UTC+3)
 
 00-06  late      ━━━━━━━━────────────  39%
-06-12  morning   ━━━━━━━─────────────  36%
+06-12  morning   ━━━━━━━━━───────────  45%
 12-18  daytime   ────────────────────   0%
-18-24  evening   ━━━━━───────────────  25%
+18-24  evening   ━━━─────────────────  16%
 ```
 <!--END_SECTION:telemetry-->
 
 **writing**
 
 <!--START_SECTION:writing-->
+- `2026-12-23` [The front door was still locked: crossing tenants in Pangolin](https://kurnaz.dev/en/writing/pangolin-crossing-organizations)
 - `2026-12-21` [The setting that would have stopped the axios attack also blocks axios's own patch](https://kurnaz.dev/en/writing/npm-trust-downgrade)
 - `2026-12-18` [Revoked, and still in. A Warpgate ticket that outlived its role](https://kurnaz.dev/en/writing/warpgate-tickets-outlive-roles)
-- `2026-12-14` [The Higress fix that was never built](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity)
 <!--END_SECTION:writing-->
 
 [all writing →](https://kurnaz.dev/en/writing)
@@ -51,7 +53,7 @@ pushing code (UTC+3)
 [kurnaz.dev](https://kurnaz.dev) · [x](https://x.com/kurnazdev) · [linkedin](https://www.linkedin.com/in/dogukan-kurnaz/)
 
 <!--START_SECTION:updated-->
-<sub>auto-updates every 6h · last: 2026-12-23 12:58 UTC</sub>
+<sub>auto-updates every 6h · last: 2026-12-23 22:29 UTC</sub>
 <!--END_SECTION:updated-->
 
 [![views](https://komarev.com/ghpvc/?username=DogukanK&label=views&color=2e7d52&style=flat-square)](https://github.com/DogukanK)
