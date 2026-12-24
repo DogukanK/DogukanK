@@ -1,0 +1,12 @@
+{
+    "from": "2026-12-14",
+    "to": "2026-12-20",
+    "counts": {
+        "php & wordpress": 1267,
+        ".git folders": 136,
+        ".env files": 1375,
+        "config files": 1075,
+        "keys & logins": 714,
+        "backups & dumps": 669
+    }
+}
