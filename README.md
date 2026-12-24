@@ -25,7 +25,6 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 - [baitwire](https://github.com/DogukanK/baitwire): reverse proxy that leaves fake secrets where LLM attack agents look, and alerts you when one comes back (`go install github.com/DogukanK/baitwire/cmd/baitwire@latest`)
 - [wrapped-for-claude](https://github.com/DogukanK/wrapped-for-claude): turns local Claude Code logs into a year-in-review story (`npx wrapped-for-claude`)
 - [baton](https://github.com/DogukanK/baton): macOS menu bar app and Go CLI to switch Claude Code and Claude Desktop between accounts without dropping the session (`brew install DogukanK/tap/baton`)
-- [pc-cleanup](https://github.com/DogukanK/claude-pc-cleanup): Claude Code skill that finds and clears macOS System Data safely
 - [all projects →](https://kurnaz.dev/en/projects)
 <!--END_SECTION:tools-->
 
@@ -33,10 +32,10 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 ```txt
 pushing code (UTC+3)
 
-00-06  late      ━━━━━━━─────────────  36%
-06-12  morning   ━━━━━━━━━───────────  46%
-12-18  daytime   ━───────────────────   4%
-18-24  evening   ━━━─────────────────  14%
+00-06  late      ━━━━━━──────────────  32%
+06-12  morning   ━━━━━━━━━━──────────  49%
+12-18  daytime   ━━━─────────────────  17%
+18-24  evening   ────────────────────   2%
 ```
 <!--END_SECTION:telemetry-->
 
@@ -53,7 +52,7 @@ pushing code (UTC+3)
 [kurnaz.dev](https://kurnaz.dev) · [x](https://x.com/kurnazdev) · [linkedin](https://www.linkedin.com/in/dogukan-kurnaz/)
 
 <!--START_SECTION:updated-->
-<sub>auto-updates every 6h · last: 2026-12-24 04:33 UTC</sub>
+<sub>auto-updates every 6h · last: 2026-12-24 10:31 UTC</sub>
 <!--END_SECTION:updated-->
 
 [![views](https://komarev.com/ghpvc/?username=DogukanK&label=views&color=2e7d52&style=flat-square)](https://github.com/DogukanK)
