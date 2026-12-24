@@ -62,7 +62,7 @@ func TestRenderAdvisories(t *testing.T) {
 	}
 	got := renderAdvisories(items, 2)
 	want := "- `CVE-2026-1` **Traefik**: [A \\[bug\\]](https://kurnaz.dev/en/writing/a)\n" +
-		"- `GHSA-c` `GHSA-e` **Pangolin**: [C · E](https://kurnaz.dev/en/writing/c)\n" +
+		"- `GHSA-c` **Pangolin**: [C · E](https://kurnaz.dev/en/writing/c) `GHSA-e`\n" +
 		"- [all advisories →](https://kurnaz.dev/en/research)"
 	if got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
