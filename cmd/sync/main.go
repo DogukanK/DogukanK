@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"cmp"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -8,20 +10,22 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
 
 const (
-	githubLogin   = "DogukanK"
-	rssFeedURL    = "https://kurnaz.dev/feed.xml"
-	advisoriesURL = "https://kurnaz.dev/advisories.json"
-	projectsURL   = "https://kurnaz.dev/projects.json"
-	maxAdvisories = 5
-	maxTools      = 3
-	readmePath    = "README.md"
-	maxPosts      = 3
-	minPushes     = 25
+	rssFeedURL     = "https://kurnaz.dev/feed.xml"
+	advisoriesURL  = "https://kurnaz.dev/advisories.json"
+	projectsURL    = "https://kurnaz.dev/projects.json"
+	maxAdvisories  = 5
+	maxTools       = 3
+	readmePath     = "README.md"
+	maxPosts       = 3
+	cloudflareAPI  = "https://api.cloudflare.com/client/v4/graphql"
+	cloudflareZone = "5df0492f90eb4da72891cc9251943e6d" // kurnaz.dev
 )
 
 var httpClient = &http.Client{Timeout: 15 * time.Second}
@@ -44,45 +48,34 @@ type post struct {
 	Link  string
 }
 
-type pushStats struct {
-	Total   int
-	Morning int // 06-12
-	Daytime int // 12-18
-	Evening int // 18-24
-	Late    int // 00-06
-}
-
 func main() {
-	token := strings.TrimSpace(os.Getenv("PROFILE_TOKEN"))
-	hasProfileToken := token != ""
-	if token == "" {
-		token = strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
-	}
-
 	raw, err := os.ReadFile(readmePath)
 	if err != nil {
 		fatalf("read %s: %v", readmePath, err)
 	}
 	content := string(raw)
 
-	// 1. Sync latest writing from kurnaz.dev RSS
-	if posts, err := fetchRSS(rssFeedURL, maxPosts); err != nil {
-		fmt.Fprintf(os.Stderr, "warn: rss fetch failed: %v\n", err)
-	} else if len(posts) > 0 {
-		var lines []string
-		for _, p := range posts {
-			lines = append(lines, fmt.Sprintf("- `%s` [%s](%s)", p.Date, p.Title, p.Link))
-		}
-		content = replaceSection(content, "writing", strings.Join(lines, "\n"))
-	}
-
-	// 2. Sync latest advisories and featured tools from kurnaz.dev
+	// 1. Sync advisories and writing from kurnaz.dev. Writing skips the advisory
+	// writeups, so without the advisories both sections stay as they are.
 	var advisories []advisory
 	if err := fetchJSON(advisoriesURL, &advisories); err != nil {
 		fmt.Fprintf(os.Stderr, "warn: advisories fetch failed: %v\n", err)
-	} else if body := renderAdvisories(advisories, maxAdvisories); body != "" {
-		content = replaceSection(content, "advisories", body)
+	} else {
+		if body := renderAdvisories(advisories, maxAdvisories); body != "" {
+			content = replaceSection(content, "advisories", body)
+		}
+		if posts, err := fetchRSS(rssFeedURL, maxPosts, advisories); err != nil {
+			fmt.Fprintf(os.Stderr, "warn: rss fetch failed: %v\n", err)
+		} else if len(posts) > 0 {
+			var lines []string
+			for _, p := range posts {
+				lines = append(lines, fmt.Sprintf("- `%s` [%s](%s)", p.Date, p.Title, p.Link))
+			}
+			content = replaceSection(content, "writing", strings.Join(lines, "\n"))
+		}
 	}
+
+	// 2. Sync featured tools from kurnaz.dev
 	var tools []tool
 	if err := fetchJSON(projectsURL, &tools); err != nil {
 		fmt.Fprintf(os.Stderr, "warn: projects fetch failed: %v\n", err)
@@ -90,16 +83,13 @@ func main() {
 		content = replaceSection(content, "tools", body)
 	}
 
-	// 3. Sync UTC+3 push-hour distribution (preserves existing block if sample is too small)
-	if stats, err := fetchPushHours(token, githubLogin, hasProfileToken); err != nil {
-		fmt.Fprintf(os.Stderr, "warn: push hours fetch failed: %v\n", err)
-	} else if stats.Total >= minPushes {
-		content = replaceSection(content, "telemetry", "```txt\n"+renderPushBlock(stats)+"\n```")
+	// 3. Sync what bots looked for on kurnaz.dev last week
+	from, to := lastWeek(time.Now())
+	if counts, err := fetchProbes(os.Getenv("CLOUDFLARE_TOKEN"), from, to); err != nil {
+		fmt.Fprintf(os.Stderr, "warn: probes fetch failed: %v\n", err)
+	} else if body := renderProbes(counts, from, to); body != "" {
+		content = replaceSection(content, "probes", body)
 	}
-
-	// 4. Update UTC timestamp
-	nowStr := time.Now().UTC().Format("2006-01-02 15:04")
-	content = replaceSection(content, "updated", fmt.Sprintf("<sub>auto-updates every 6h · last: %s UTC</sub>", nowStr))
 
 	if err := os.WriteFile(readmePath, []byte(content), 0o644); err != nil {
 		fatalf("write %s: %v", readmePath, err)
@@ -142,12 +132,11 @@ func safeLink(u string) string {
 	return u
 }
 
+// renderAdvisories writes one row per writeup: advisories that share one share a row.
 func renderAdvisories(items []advisory, limit int) string {
-	var lines []string
+	type row struct{ ids, project, titles, link string }
+	var rows []row
 	for _, a := range items {
-		if len(lines) >= limit {
-			break
-		}
 		link := safeLink(a.URL)
 		id := sanitizeMarkdownText(a.ID)
 		if a.CVE != nil && *a.CVE != "" {
@@ -156,10 +145,20 @@ func renderAdvisories(items []advisory, limit int) string {
 		if link == "" || id == "" || strings.Contains(id, "`") {
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("- `%s` **%s**: [%s](%s)", id, sanitizeMarkdownText(a.Project), sanitizeMarkdownText(a.Title), link))
+		id, title := "`"+id+"`", sanitizeMarkdownText(a.Title)
+		if i := slices.IndexFunc(rows, func(r row) bool { return r.link == link }); i >= 0 {
+			rows[i].ids += " " + id
+			rows[i].titles += " · " + title
+			continue
+		}
+		rows = append(rows, row{id, sanitizeMarkdownText(a.Project), title, link})
 	}
-	if len(lines) == 0 {
+	if len(rows) == 0 {
 		return ""
+	}
+	var lines []string
+	for _, r := range rows[:min(limit, len(rows))] {
+		lines = append(lines, fmt.Sprintf("- %s **%s**: [%s](%s)", r.ids, r.project, r.titles, r.link))
 	}
 	return strings.Join(append(lines, "- [all advisories →](https://kurnaz.dev/en/research)"), "\n")
 }
@@ -187,7 +186,7 @@ func renderTools(items []tool, limit int) string {
 	return strings.Join(append(lines, "- [all projects →](https://kurnaz.dev/en/projects)"), "\n")
 }
 
-func fetchRSS(url string, limit int) ([]post, error) {
+func fetchRSS(url string, limit int, skip []advisory) ([]post, error) {
 	resp, err := httpClient.Get(url)
 	if err != nil {
 		return nil, err
@@ -200,10 +199,11 @@ func fetchRSS(url string, limit int) ([]post, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseRSS(data, limit)
+	return parseRSS(data, limit, skip)
 }
 
-func parseRSS(data []byte, limit int) ([]post, error) {
+// parseRSS leaves out the posts that skip already links to.
+func parseRSS(data []byte, limit int, skip []advisory) ([]post, error) {
 	var feed rssFeed
 	if err := xml.Unmarshal(data, &feed); err != nil {
 		return nil, err
@@ -214,7 +214,7 @@ func parseRSS(data []byte, limit int) ([]post, error) {
 			break
 		}
 		link := strings.TrimSpace(item.Link)
-		if !strings.HasPrefix(link, "https://kurnaz.dev/") {
+		if !strings.HasPrefix(link, "https://kurnaz.dev/") || slices.ContainsFunc(skip, func(a advisory) bool { return a.URL == link }) {
 			continue
 		}
 		title := sanitizeMarkdownText(item.Title)
@@ -250,75 +250,117 @@ func parsePubDate(raw string) string {
 	return raw
 }
 
-func fetchPushHours(token, login string, useAuthEndpoint bool) (pushStats, error) {
-	var stats pushStats
-	trt := time.FixedZone("UTC+3", 3*3600)
+type probeKindRow struct {
+	label string
+	match *regexp.Regexp
+}
 
-	endpoint := fmt.Sprintf("https://api.github.com/users/%s/events/public", login)
-	if useAuthEndpoint {
-		endpoint = fmt.Sprintf("https://api.github.com/users/%s/events", login)
+// probeKinds sorts the paths bots try into fixed labels, first match wins. Only
+// labels reach the README: a raw path is text that anyone can choose.
+var probeKinds = []probeKindRow{
+	{".env files", regexp.MustCompile(`\.env|/env([.-][a-z]+)*\.js$`)},
+	{".git folders", regexp.MustCompile(`/\.(git|svn|hg)(/|$)`)},
+	{"keys & logins", regexp.MustCompile(`\.(aws|ssh|kube|docker|npmrc|netrc|pypirc|pgpass|htpasswd)(/|$)|credential|secret|firebase|service-?account|id_(rsa|ed25519)|\.(pem|key|p12|pfx)$|sendgrid|filezilla|sftp`)},
+	{"backups & dumps", regexp.MustCompile(`\.(sql|sqlite3?|db|dump|zip|rar|7z|tar|t?gz|bz2|bak|old|orig|save|swp)$|~$|backup`)},
+	{"php & wordpress", regexp.MustCompile(`\.php\d?$|/wp-|wordpress`)},
+	{"config files", regexp.MustCompile(`config|settings|docker-compose|\.(ya?ml|toml|ini)$`)},
+}
+
+// ownPaths are real pages and assets, whatever words are in their names.
+var ownPaths = regexp.MustCompile(`^/(en|_next|_vercel|_i|cdn-cgi|\.well-known)/`)
+
+func probeKind(path string) string {
+	path = strings.ToLower(path)
+	if ownPaths.MatchString(path) {
+		return ""
 	}
+	for _, k := range probeKinds {
+		if k.match.MatchString(path) {
+			return k.label
+		}
+	}
+	return ""
+}
 
-	for page := 1; page <= 3; page++ {
-		url := fmt.Sprintf("%s?per_page=100&page=%d", endpoint, page)
-		req, err := http.NewRequest(http.MethodGet, url, nil)
-		if err != nil {
-			return stats, err
-		}
-		req.Header.Set("Accept", "application/vnd.github+json")
-		req.Header.Set("User-Agent", "DogukanK-profile-sync")
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
+// lastWeek is the last full Monday to Sunday in UTC, so the block changes once a week and not on every sync.
+func lastWeek(now time.Time) (from, to time.Time) {
+	to = now.UTC().Truncate(24 * time.Hour)
+	to = to.AddDate(0, 0, -((int(to.Weekday()) + 6) % 7))
+	return to.AddDate(0, 0, -7), to
+}
 
-		resp, err := httpClient.Do(req)
-		if err != nil {
-			return stats, err
-		}
-		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
-			if page == 1 {
-				return stats, fmt.Errorf("status %d", resp.StatusCode)
-			}
-			break
-		}
+// fetchProbes counts last week's refused requests per probe kind, from Cloudflare's analytics.
+func fetchProbes(token string, from, to time.Time) (map[string]int, error) {
+	// shortcut: the 10000 most requested paths, page through them if a week ever has more.
+	query := `query($zone: String!, $from: Time!, $to: Time!) { viewer { zones(filter: {zoneTag: $zone}) {
+		httpRequestsAdaptiveGroups(limit: 10000, orderBy: [count_DESC], filter: {
+			datetime_geq: $from, datetime_lt: $to, clientRequestHTTPHost: "kurnaz.dev"
+		}) { count dimensions { clientRequestPath edgeResponseStatus } }
+	} } }`
+	payload, err := json.Marshal(map[string]any{
+		"query":     query,
+		"variables": map[string]any{"zone": cloudflareZone, "from": from, "to": to},
+	})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequest(http.MethodPost, cloudflareAPI, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return parseProbes(io.LimitReader(resp.Body, 8<<20))
+}
 
-		var events []struct {
-			Type      string `json:"type"`
-			CreatedAt string `json:"created_at"`
-		}
-		err = json.NewDecoder(resp.Body).Decode(&events)
-		resp.Body.Close()
-		if err != nil {
-			return stats, err
-		}
-		if len(events) == 0 {
-			break
-		}
-
-		for _, ev := range events {
-			if ev.Type != "PushEvent" {
-				continue
-			}
-			t, err := time.Parse(time.RFC3339, ev.CreatedAt)
-			if err != nil {
-				continue
-			}
-			h := t.In(trt).Hour()
+func parseProbes(r io.Reader) (map[string]int, error) {
+	var out struct {
+		Data struct {
+			Viewer struct {
+				Zones []struct {
+					Groups []struct {
+						Count      int `json:"count"`
+						Dimensions struct {
+							Path   string `json:"clientRequestPath"`
+							Status int    `json:"edgeResponseStatus"`
+						} `json:"dimensions"`
+					} `json:"httpRequestsAdaptiveGroups"`
+				} `json:"zones"`
+			} `json:"viewer"`
+		} `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.NewDecoder(r).Decode(&out); err != nil {
+		return nil, err
+	}
+	if len(out.Errors) > 0 {
+		return nil, fmt.Errorf("cloudflare: %s", out.Errors[0].Message)
+	}
+	counts := map[string]int{}
+	for _, z := range out.Data.Viewer.Zones {
+		for _, g := range z.Groups {
+			kind := probeKind(g.Dimensions.Path)
 			switch {
-			case h >= 6 && h < 12:
-				stats.Morning++
-			case h >= 12 && h < 18:
-				stats.Daytime++
-			case h >= 18 && h < 24:
-				stats.Evening++
-			default:
-				stats.Late++
+			case kind == "":
+			case g.Dimensions.Status >= 400:
+				counts[kind] += g.Count
+			case g.Dimensions.Status < 300:
+				// The block says that nobody got anything, so do not publish it when that is not true.
+				return nil, fmt.Errorf("%q was served with status %d", g.Dimensions.Path, g.Dimensions.Status)
 			}
-			stats.Total++
 		}
 	}
-	return stats, nil
+	return counts, nil
 }
 
 func renderBar(pct float64, width int) string {
@@ -332,29 +374,25 @@ func renderBar(pct float64, width int) string {
 	return strings.Repeat("━", filled) + strings.Repeat("─", width-filled)
 }
 
-func renderPushBlock(s pushStats) string {
-	pct := func(n int) float64 {
-		if s.Total == 0 {
-			return 0
-		}
-		return (float64(n) / float64(s.Total)) * 100.0
+func renderProbes(counts map[string]int, from, to time.Time) string {
+	total := 0
+	for _, n := range counts {
+		total += n
 	}
-	rows := []struct {
-		span  string
-		label string
-		val   float64
-	}{
-		{"00-06", "late", pct(s.Late)},
-		{"06-12", "morning", pct(s.Morning)},
-		{"12-18", "daytime", pct(s.Daytime)},
-		{"18-24", "evening", pct(s.Evening)},
+	if total == 0 {
+		return ""
 	}
+	kinds := slices.Clone(probeKinds)
+	slices.SortStableFunc(kinds, func(a, b probeKindRow) int { return cmp.Compare(counts[b.label], counts[a.label]) })
 
-	lines := []string{"pushing code (UTC+3)", ""}
-	for _, r := range rows {
-		lines = append(lines, fmt.Sprintf("%s  %-9s %s  %2.0f%%", r.span, r.label, renderBar(r.val, 20), math.Round(r.val)))
+	day := func(t time.Time) string { return strings.ToLower(t.Format("Jan 2")) }
+	lines := []string{fmt.Sprintf("what bots looked for on kurnaz.dev, %s to %s", day(from), day(to.AddDate(0, 0, -1))), ""}
+	for _, k := range kinds {
+		pct := float64(counts[k.label]) / float64(total) * 100
+		lines = append(lines, fmt.Sprintf("%-15s  %s  %2.0f%%", k.label, renderBar(pct, 20), pct))
 	}
-	return strings.Join(lines, "\n")
+	lines = append(lines, "", fmt.Sprintf("%d tries, 0 hits. it's a blog.", total))
+	return "```txt\n" + strings.Join(lines, "\n") + "\n```"
 }
 
 func replaceSection(content, name, body string) string {
