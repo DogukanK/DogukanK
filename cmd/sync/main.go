@@ -133,8 +133,9 @@ func safeLink(u string) string {
 }
 
 // renderAdvisories writes one row per writeup: advisories that share one share a row.
+// Only the first ID leads the row, so that the project names line up.
 func renderAdvisories(items []advisory, limit int) string {
-	type row struct{ ids, project, titles, link string }
+	type row struct{ id, project, titles, link, moreIDs string }
 	var rows []row
 	for _, a := range items {
 		link := safeLink(a.URL)
@@ -147,18 +148,18 @@ func renderAdvisories(items []advisory, limit int) string {
 		}
 		id, title := "`"+id+"`", sanitizeMarkdownText(a.Title)
 		if i := slices.IndexFunc(rows, func(r row) bool { return r.link == link }); i >= 0 {
-			rows[i].ids += " " + id
+			rows[i].moreIDs += " " + id
 			rows[i].titles += " · " + title
 			continue
 		}
-		rows = append(rows, row{id, sanitizeMarkdownText(a.Project), title, link})
+		rows = append(rows, row{id, sanitizeMarkdownText(a.Project), title, link, ""})
 	}
 	if len(rows) == 0 {
 		return ""
 	}
 	var lines []string
 	for _, r := range rows[:min(limit, len(rows))] {
-		lines = append(lines, fmt.Sprintf("- %s **%s**: [%s](%s)", r.ids, r.project, r.titles, r.link))
+		lines = append(lines, fmt.Sprintf("- %s **%s**: [%s](%s)%s", r.id, r.project, r.titles, r.link, r.moreIDs))
 	}
 	return strings.Join(append(lines, "- [all advisories →](https://kurnaz.dev/en/research)"), "\n")
 }
