@@ -12,7 +12,7 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 
 <!--START_SECTION:advisories-->
 - `CVE-2026-151062` **Warpgate**: [Access that outlived its role](https://kurnaz.dev/en/writing/warpgate-tickets-outlive-roles)
-- `CVE-2026-155668` **Pangolin**: [A redirect on someone else's hostname · The internal API, on the public proxy](https://kurnaz.dev/en/writing/pangolin-crossing-organizations) `CVE-2026-152628`
+- `CVE-2026-155668` **Pangolin**: [A redirect on someone else's hostname](https://kurnaz.dev/en/writing/pangolin-crossing-organizations) +1 more
 - `CVE-2026-151060` **Higress**: [Posing as another API consumer](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity)
 - `CVE-2026-147640` **Traefik**: [One connection, 3 GiB of memory](https://kurnaz.dev/en/writing/traefik-brotli-memory-exhaustion)
 - [all advisories →](https://kurnaz.dev/en/research)
