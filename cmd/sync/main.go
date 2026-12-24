@@ -1,31 +1,29 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 )
 
 const (
-	rssFeedURL     = "https://kurnaz.dev/feed.xml"
-	advisoriesURL  = "https://kurnaz.dev/advisories.json"
-	projectsURL    = "https://kurnaz.dev/projects.json"
-	maxAdvisories  = 5
-	maxTools       = 3
-	readmePath     = "README.md"
-	maxPosts       = 3
-	cloudflareAPI  = "https://api.cloudflare.com/client/v4/graphql"
-	cloudflareZone = "5df0492f90eb4da72891cc9251943e6d" // kurnaz.dev
+	rssFeedURL    = "https://kurnaz.dev/feed.xml"
+	advisoriesURL = "https://kurnaz.dev/advisories.json"
+	projectsURL   = "https://kurnaz.dev/projects.json"
+	maxAdvisories = 5
+	maxTools      = 3
+	readmePath    = "README.md"
+	maxPosts      = 3
+	probesPath    = "probes.json"
 )
 
 var httpClient = &http.Client{Timeout: 15 * time.Second}
@@ -83,11 +81,13 @@ func main() {
 		content = replaceSection(content, "tools", body)
 	}
 
-	// 3. Sync what bots looked for on kurnaz.dev last week
-	from, to := lastWeek(time.Now())
-	if counts, err := fetchProbes(os.Getenv("CLOUDFLARE_TOKEN"), from, to); err != nil {
-		fmt.Fprintf(os.Stderr, "warn: probes fetch failed: %v\n", err)
-	} else if body := renderProbes(counts, from, to); body != "" {
+	// 3. Render what bots looked for on kurnaz.dev, from the weekly numbers of probes/query.js
+	var week probeWeek
+	if raw, err := os.ReadFile(probesPath); err != nil {
+		fmt.Fprintf(os.Stderr, "warn: probes read failed: %v\n", err)
+	} else if err := json.Unmarshal(raw, &week); err != nil {
+		fmt.Fprintf(os.Stderr, "warn: probes read failed: %v\n", err)
+	} else if body := renderProbes(week); body != "" {
 		content = replaceSection(content, "probes", body)
 	}
 
@@ -250,119 +250,6 @@ func parsePubDate(raw string) string {
 	return raw
 }
 
-type probeKindRow struct {
-	label string
-	match *regexp.Regexp
-}
-
-// probeKinds sorts the paths bots try into fixed labels, first match wins. Only
-// labels reach the README: a raw path is text that anyone can choose.
-var probeKinds = []probeKindRow{
-	{".env files", regexp.MustCompile(`\.env|/env([.-][a-z]+)*\.js$`)},
-	{".git folders", regexp.MustCompile(`/\.(git|svn|hg)(/|$)`)},
-	{"keys & logins", regexp.MustCompile(`\.(aws|ssh|kube|docker|npmrc|netrc|pypirc|pgpass|htpasswd)(/|$)|credential|secret|firebase|service-?account|id_(rsa|ed25519)|\.(pem|key|p12|pfx)$|sendgrid|filezilla|sftp`)},
-	{"backups & dumps", regexp.MustCompile(`\.(sql|sqlite3?|db|dump|zip|rar|7z|tar|t?gz|bz2|bak|old|orig|save|swp)$|~$|backup`)},
-	{"php & wordpress", regexp.MustCompile(`\.php\d?$|/wp-|wordpress`)},
-	{"config files", regexp.MustCompile(`config|settings|docker-compose|\.(ya?ml|toml|ini)$`)},
-}
-
-// ownPaths are real pages and assets, whatever words are in their names.
-var ownPaths = regexp.MustCompile(`^/(en|_next|_vercel|_i|cdn-cgi|\.well-known)/`)
-
-func probeKind(path string) string {
-	path = strings.ToLower(path)
-	if ownPaths.MatchString(path) {
-		return ""
-	}
-	for _, k := range probeKinds {
-		if k.match.MatchString(path) {
-			return k.label
-		}
-	}
-	return ""
-}
-
-// lastWeek is the last full Monday to Sunday in UTC, so the block changes once a week and not on every sync.
-func lastWeek(now time.Time) (from, to time.Time) {
-	to = now.UTC().Truncate(24 * time.Hour)
-	to = to.AddDate(0, 0, -((int(to.Weekday()) + 6) % 7))
-	return to.AddDate(0, 0, -7), to
-}
-
-// fetchProbes counts last week's refused requests per probe kind, from Cloudflare's analytics.
-func fetchProbes(token string, from, to time.Time) (map[string]int, error) {
-	// shortcut: the 10000 most requested paths, page through them if a week ever has more.
-	query := `query($zone: String!, $from: Time!, $to: Time!) { viewer { zones(filter: {zoneTag: $zone}) {
-		httpRequestsAdaptiveGroups(limit: 10000, orderBy: [count_DESC], filter: {
-			datetime_geq: $from, datetime_lt: $to, clientRequestHTTPHost: "kurnaz.dev"
-		}) { count dimensions { clientRequestPath edgeResponseStatus } }
-	} } }`
-	payload, err := json.Marshal(map[string]any{
-		"query":     query,
-		"variables": map[string]any{"zone": cloudflareZone, "from": from, "to": to},
-	})
-	if err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequest(http.MethodPost, cloudflareAPI, bytes.NewReader(payload))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("status %d", resp.StatusCode)
-	}
-	return parseProbes(io.LimitReader(resp.Body, 8<<20))
-}
-
-func parseProbes(r io.Reader) (map[string]int, error) {
-	var out struct {
-		Data struct {
-			Viewer struct {
-				Zones []struct {
-					Groups []struct {
-						Count      int `json:"count"`
-						Dimensions struct {
-							Path   string `json:"clientRequestPath"`
-							Status int    `json:"edgeResponseStatus"`
-						} `json:"dimensions"`
-					} `json:"httpRequestsAdaptiveGroups"`
-				} `json:"zones"`
-			} `json:"viewer"`
-		} `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
-	}
-	if err := json.NewDecoder(r).Decode(&out); err != nil {
-		return nil, err
-	}
-	if len(out.Errors) > 0 {
-		return nil, fmt.Errorf("cloudflare: %s", out.Errors[0].Message)
-	}
-	counts := map[string]int{}
-	for _, z := range out.Data.Viewer.Zones {
-		for _, g := range z.Groups {
-			kind := probeKind(g.Dimensions.Path)
-			switch {
-			case kind == "":
-			case g.Dimensions.Status >= 400:
-				counts[kind] += g.Count
-			case g.Dimensions.Status < 300:
-				// The block says that nobody got anything, so do not publish it when that is not true.
-				return nil, fmt.Errorf("%q was served with status %d", g.Dimensions.Path, g.Dimensions.Status)
-			}
-		}
-	}
-	return counts, nil
-}
-
 func renderBar(pct float64, width int) string {
 	filled := int(math.Round((pct / 100.0) * float64(width)))
 	if filled < 0 {
@@ -374,22 +261,31 @@ func renderBar(pct float64, width int) string {
 	return strings.Repeat("━", filled) + strings.Repeat("─", width-filled)
 }
 
-func renderProbes(counts map[string]int, from, to time.Time) string {
+type probeWeek struct {
+	From   string         `json:"from"`
+	To     string         `json:"to"`
+	Counts map[string]int `json:"counts"`
+}
+
+func renderProbes(w probeWeek) string {
+	from, errFrom := time.Parse(time.DateOnly, w.From)
+	to, errTo := time.Parse(time.DateOnly, w.To)
 	total := 0
-	for _, n := range counts {
+	for _, n := range w.Counts {
 		total += n
 	}
-	if total == 0 {
+	if errFrom != nil || errTo != nil || total <= 0 {
 		return ""
 	}
-	kinds := slices.Clone(probeKinds)
-	slices.SortStableFunc(kinds, func(a, b probeKindRow) int { return cmp.Compare(counts[b.label], counts[a.label]) })
+	kinds := slices.SortedFunc(maps.Keys(w.Counts), func(a, b string) int {
+		return cmp.Or(cmp.Compare(w.Counts[b], w.Counts[a]), cmp.Compare(a, b))
+	})
 
 	day := func(t time.Time) string { return strings.ToLower(t.Format("Jan 2")) }
-	lines := []string{fmt.Sprintf("what bots looked for on kurnaz.dev, %s to %s", day(from), day(to.AddDate(0, 0, -1))), ""}
+	lines := []string{fmt.Sprintf("what bots looked for on kurnaz.dev, %s to %s", day(from), day(to)), ""}
 	for _, k := range kinds {
-		pct := float64(counts[k.label]) / float64(total) * 100
-		lines = append(lines, fmt.Sprintf("%-15s  %s  %2.0f%%", k.label, renderBar(pct, 20), pct))
+		pct := float64(w.Counts[k]) / float64(total) * 100
+		lines = append(lines, fmt.Sprintf("%-15s  %s  %2.0f%%", k, renderBar(pct, 20), pct))
 	}
 	lines = append(lines, "", fmt.Sprintf("%d tries, 0 hits. it's a blog.", total))
 	return "```txt\n" + strings.Join(lines, "\n") + "\n```"
