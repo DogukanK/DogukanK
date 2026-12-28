@@ -1,12 +1,12 @@
 {
-    "from": "2026-12-14",
-    "to": "2026-12-20",
+    "from": "2026-12-21",
+    "to": "2026-12-27",
     "counts": {
-        "php & wordpress": 1267,
-        ".git folders": 136,
-        ".env files": 1375,
-        "config files": 1075,
-        "keys & logins": 714,
-        "backups & dumps": 669
+        "config files": 854,
+        ".env files": 782,
+        ".git folders": 94,
+        "php & wordpress": 3067,
+        "keys & logins": 357,
+        "backups & dumps": 354
     }
 }

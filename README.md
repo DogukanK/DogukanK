@@ -29,16 +29,16 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 
 <!--START_SECTION:probes-->
 ```txt
-what bots looked for on kurnaz.dev, dec 14 to dec 20
+what bots looked for on kurnaz.dev, dec 21 to dec 27
 
-.env files       ━━━━━───────────────  26%
-php & wordpress  ━━━━━───────────────  24%
-config files     ━━━━────────────────  21%
-keys & logins    ━━━─────────────────  14%
-backups & dumps  ━━━─────────────────  13%
-.git folders     ━───────────────────   3%
+php & wordpress  ━━━━━━━━━━━─────────  56%
+config files     ━━━─────────────────  16%
+.env files       ━━━─────────────────  14%
+keys & logins    ━───────────────────   6%
+backups & dumps  ━───────────────────   6%
+.git folders     ────────────────────   2%
 
-5236 tries, 0 hits. it's a blog.
+5508 tries, 0 hits. it's a blog.
 ```
 <!--END_SECTION:probes-->
 
