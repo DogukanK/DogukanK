@@ -11,6 +11,7 @@ Application security at Trendyol. Mostly trying to make the secure way the easy 
 **advisories**
 
 <!--START_SECTION:advisories-->
+- `CVE-2026-151059` **SiYuan**: [A shared Anki deck that ran code](https://kurnaz.dev/en/writing/siyuan-anki-deck-script)
 - `CVE-2026-151062` **Warpgate**: [Access that outlived its role](https://kurnaz.dev/en/writing/warpgate-tickets-outlive-roles)
 - `CVE-2026-155668` **Pangolin**: [A redirect on someone else's hostname](https://kurnaz.dev/en/writing/pangolin-crossing-organizations) +1 more
 - `CVE-2026-151060` **Higress**: [Posing as another API consumer](https://kurnaz.dev/en/writing/higress-auth-plugins-consumer-identity)
